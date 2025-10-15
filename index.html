@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Table Extractor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f6fb;
+      color: #1d1f26;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    main {
+      width: min(960px, 90vw);
+      margin: 48px auto;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.16);
+      padding: 40px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-top: 0;
+      margin-bottom: 12px;
+    }
+
+    p.description {
+      margin-top: 0;
+      margin-bottom: 32px;
+      color: #4b5563;
+    }
+
+    form {
+      display: grid;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+
+    label {
+      font-weight: 600;
+      color: #111827;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    input[type="file"],
+    input[type="text"] {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid #d1d5db;
+      font-size: 1rem;
+      background: #f9fafb;
+      transition: border 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input[type="file"]:focus,
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #6366f1;
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2);
+      background: #ffffff;
+    }
+
+    button {
+      justify-self: start;
+      padding: 12px 24px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 18px 40px rgba(79, 70, 229, 0.3);
+    }
+
+    button:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .status {
+      margin-bottom: 24px;
+      font-size: 0.95rem;
+      color: #2563eb;
+    }
+
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+
+    .results-table th,
+    .results-table td {
+      border: 1px solid #e5e7eb;
+      padding: 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .results-table th {
+      background: #eef2ff;
+      color: #4338ca;
+      font-weight: 700;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .actions {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .note {
+      background: #f1f5f9;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 24px;
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Trích xuất hàng bảng trong PDF</h1>
+    <p class="description">
+      Tải lên một hoặc nhiều tệp PDF có chứa bảng, nhập nội dung cần tìm và phần mềm sẽ trích xuất các hàng chứa từ khóa đó.
+      Bạn có thể tải về bảng kết quả dưới dạng tệp Excel (.xlsx).
+    </p>
+
+    <form id="extract-form">
+      <div>
+        <label for="pdf-input">Tệp PDF</label>
+        <input id="pdf-input" type="file" accept="application/pdf" multiple required />
+      </div>
+      <div>
+        <label for="search-term">Từ khóa cần tìm trong hàng</label>
+        <input id="search-term" type="text" placeholder="Nhập nội dung cần tìm" required />
+      </div>
+      <div class="actions">
+        <button id="process-button" type="submit">Phân tích và trích xuất</button>
+        <button id="download-button" type="button" class="hidden">Tải bảng kết quả (.xlsx)</button>
+      </div>
+    </form>
+
+    <div id="status" class="status hidden"></div>
+    <div id="results" class="hidden">
+      <h2>Kết quả trích xuất</h2>
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>Tệp PDF</th>
+            <th>Trang</th>
+            <th>Nội dung hàng</th>
+          </tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+      </table>
+    </div>
+
+    <section class="note">
+      <strong>Lưu ý:</strong>
+      <ul>
+        <li>Kết quả phụ thuộc vào cách PDF định dạng văn bản. Những tệp PDF dạng ảnh cần OCR trước khi tải lên.</li>
+        <li>Phần mềm xử lý trực tiếp trên trình duyệt của bạn và không tải dữ liệu lên máy chủ.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-NSKwlA5vh9DG/tC64XXM+jIt6e9uAc8dbWj7NSz1FYLQH2PoMjUmHMcE8MiBlMDClqpL+9K9c8fDlVFj7iw48Q==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.19.3/xlsx.full.min.js" integrity="sha512-YaYF0FDkwzybM4nbydwJE62ZCZfHVNh3yXjpnGp0WMLWpa1+OnpTwMzPKMcIuYsllloHyhQeRp8+pWicbb3FZg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    const form = document.getElementById("extract-form");
+    const fileInput = document.getElementById("pdf-input");
+    const searchInput = document.getElementById("search-term");
+    const statusEl = document.getElementById("status");
+    const resultsContainer = document.getElementById("results");
+    const resultsBody = document.getElementById("results-body");
+    const downloadButton = document.getElementById("download-button");
+
+    let extractedRows = [];
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const files = Array.from(fileInput.files || []);
+      const searchTerm = searchInput.value.trim();
+
+      if (!files.length || !searchTerm) {
+        showStatus("Vui lòng chọn ít nhất một tệp PDF và nhập từ khóa.", true);
+        return;
+      }
+
+      extractedRows = [];
+      toggleLoadingState(true);
+      clearResults();
+      showStatus(`Đang xử lý ${files.length} tệp PDF...`);
+
+      for (const file of files) {
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          await extractRowsFromPdf(arrayBuffer, file.name, searchTerm);
+        } catch (error) {
+          console.error(error);
+          showStatus(`Không thể đọc tệp ${file.name}: ${error.message}`, true);
+        }
+      }
+
+      toggleLoadingState(false);
+
+      if (extractedRows.length) {
+        populateResults(extractedRows);
+        showStatus(`Tìm thấy ${extractedRows.length} hàng chứa từ khóa "${searchTerm}".`);
+        downloadButton.classList.remove("hidden");
+      } else {
+        showStatus("Không tìm thấy hàng nào khớp từ khóa.", true);
+        resultsContainer.classList.add("hidden");
+        downloadButton.classList.add("hidden");
+      }
+    });
+
+    downloadButton.addEventListener("click", () => {
+      if (!extractedRows.length) return;
+
+      const headers = ["Tệp PDF", "Trang", "Nội dung hàng"];
+      const dataRows = extractedRows.map((row) => [row.fileName, row.pageNumber, row.text]);
+      const worksheet = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Ket_qua");
+      XLSX.writeFile(workbook, "bang_trich_xuat.xlsx");
+    });
+
+    function toggleLoadingState(isLoading) {
+      const button = document.getElementById("process-button");
+      button.disabled = isLoading;
+      button.textContent = isLoading ? "Đang xử lý..." : "Phân tích và trích xuất";
+    }
+
+    function showStatus(message, isError = false) {
+      statusEl.textContent = message;
+      statusEl.classList.remove("hidden");
+      statusEl.style.color = isError ? "#dc2626" : "#2563eb";
+    }
+
+    function clearResults() {
+      resultsBody.innerHTML = "";
+      resultsContainer.classList.add("hidden");
+      downloadButton.classList.add("hidden");
+    }
+
+    function populateResults(rows) {
+      resultsBody.innerHTML = rows
+        .map(
+          (row) => `
+            <tr>
+              <td>${escapeHtml(row.fileName)}</td>
+              <td>Trang ${row.pageNumber}</td>
+              <td>${escapeHtml(row.text)}</td>
+            </tr>
+          `
+        )
+        .join("");
+
+      resultsContainer.classList.remove("hidden");
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    async function extractRowsFromPdf(arrayBuffer, fileName, searchTerm) {
+      const searchLower = searchTerm.toLowerCase();
+      const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+      for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+        const page = await pdfDoc.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const groupedLines = groupTextByLine(textContent.items);
+
+        for (const lineText of groupedLines) {
+          if (lineText.toLowerCase().includes(searchLower)) {
+            extractedRows.push({
+              fileName,
+              pageNumber: pageNum,
+              text: lineText.trim(),
+            });
+          }
+        }
+      }
+    }
+
+    function groupTextByLine(textItems) {
+      const linesMap = new Map();
+      const tolerance = 2; // px tolerance for grouping text on the same line
+
+      for (const item of textItems) {
+        const y = item.transform[5];
+        const x = item.transform[4];
+        const str = item.str.trim();
+
+        if (!str) continue;
+
+        let lineKey = null;
+        for (const key of linesMap.keys()) {
+          if (Math.abs(key - y) <= tolerance) {
+            lineKey = key;
+            break;
+          }
+        }
+
+        if (lineKey === null) {
+          lineKey = y;
+          linesMap.set(lineKey, []);
+        }
+
+        linesMap.get(lineKey).push({ x, str });
+      }
+
+      return Array.from(linesMap.entries())
+        .sort((a, b) => b[0] - a[0]) // sort by y descending (top to bottom)
+        .map(([_, parts]) =>
+          parts
+            .sort((a, b) => a.x - b.x)
+            .map((part) => part.str)
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .trim()
+        )
+        .filter((text) => text);
+    }
+  </script>
+</body>
+</html>
